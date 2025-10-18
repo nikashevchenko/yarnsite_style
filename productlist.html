@@ -1,0 +1,112 @@
+<!DOCTYPE html>
+<html lang="uk">
+<head>
+    <meta charset="UTF-8">
+    <title>Управління Продуктами (CRUD)</title>
+    <style>
+        body { font-family: Arial, sans-serif; padding: 20px; }
+        .container { max-width: 800px; margin: 0 auto; }
+        h1, h2 { color: #333; }
+        form { margin-bottom: 20px; padding: 15px; border: 1px solid #ddd; border-radius: 5px; }
+        label { display: block; margin-top: 10px; font-weight: bold; }
+        input[type="text"], input[type="number"] { width: 100%; padding: 8px; margin-bottom: 5px; box-sizing: border-box; }
+        button { padding: 8px 15px; margin-top: 10px; cursor: pointer; border-radius: 4px; border: none; }
+        .btn-create { background-color: #28a745; color: white; }
+        .btn-edit { background-color: #ffc107; color: #333; margin-right: 5px; }
+        .btn-delete { background-color: #dc3545; color: white; }
+        .btn-save { background-color: #007bff; color: white; }
+        .btn-cancel { background-color: #6c757d; color: white; }
+        table { width: 100%; border-collapse: collapse; margin-top: 20px; }
+        th, td { border: 1px solid #ddd; padding: 10px; text-align: left; }
+        th { background-color: #f8f8f8; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h1>Управління Продуктами</h1>
+
+    <form id="productForm">
+        <input type="hidden" id="productId">
+
+        <h2><span id="formTitle">Додати Новий Продукт</span></h2>
+
+        <label for="name">Назва:</label>
+        <input type="text" id="name" required>
+
+        <label for="price">Ціна:</label>
+        <input type="number" id="price" step="0.01" required>
+
+        <button type="submit" id="submitButton" class="btn-create">Додати</button>
+        <button type="button" id="cancelButton" class="btn-cancel" style="display:none;">Скасувати редагування</button>
+    </form>
+
+    <hr>
+
+    <h2>Список Продуктів</h2>
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Назва</th>
+                <th>Ціна</th>
+                <th>Дії</th>
+            </tr>
+        </thead>
+        <tbody id="productList">
+            <tr><td colspan="4">Завантаження продуктів...</td></tr>
+        </tbody>
+    </table>
+</div>
+
+<script>
+    const API_BASE_URL = 'http://127.0.0.1:8000/products/';
+    const form = document.getElementById('productForm');
+    const productList = document.getElementById('productList');
+    const formTitle = document.getElementById('formTitle');
+    const submitButton = document.getElementById('submitButton');
+    const cancelButton = document.getElementById('cancelButton');
+
+    // --- 1. ФУНКЦІЯ ОТРИМАННЯ ДАНИХ (READ / GET) ---
+    async function fetchProducts() {
+        productList.innerHTML = '<tr><td colspan="4">Оновлення списку...</td></tr>';
+
+        try {
+            const response = await fetch(API_BASE_URL);
+            if (!response.ok) throw new Error('Помилка завантаження даних');
+            const products = await response.json();
+
+            let rows = '';
+            if (products.length === 0) {
+                rows = '<tr><td colspan="4">Наразі продуктів немає.</td></tr>';
+            } else {
+                products.forEach(product => {
+                    rows += `
+                        <tr id="row-${product.id}">
+                            <td>${product.id}</td>
+                            <td>${product.name}</td>
+                            <td>${product.price}</td>
+                            <td>
+                                <button class="btn-edit" onclick="editProduct(${product.id}, '${product.name}', ${product.price})">Редагувати</button>
+                                <button class="btn-delete" onclick="deleteProduct(${product.id})">Видалити</button>
+                            </td>
+                        </tr>
+                    `;
+                });
+            }
+            productList.innerHTML = rows;
+        } catch (error) {
+            productList.innerHTML = `<tr><td colspan="4" style="color: red;">Помилка: ${error.message}. Перевірте налаштування CORS.</td></tr>`;
+        }
+    }
+
+    // --- 2. ОБРОБКА ФОРМИ (CREATE/UPDATE / POST/PUT) ---
+    form.addEventListener('submit', async function(e) {
+        e.preventDefault();
+
+        const id = document.getElementById('productId').value;
+        const name = document.getElementById('name').value;
+        const price = parseFloat(document.getElementById('price').value);
+
+        const method = id ? 'PUT' : 'POST';
+        const url = id ? `${API_BASE_URL}${
